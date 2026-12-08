@@ -1,6 +1,6 @@
 // Clothing items and how they sit on the body.
 
-export type Category = "shoes" | "bottom" | "dress" | "top" | "outerwear";
+export type Category = "top" | "bottom" | "dress" | "outerwear" | "shoes" | "accessory";
 
 /** Where an image sits on the default body, in metres (y = 0 is the floor). */
 export type Region = { x0: number; x1: number; y0: number; y1: number };
@@ -21,6 +21,7 @@ export const CATEGORY_RANK: Record<Category, number> = {
   dress: 25,
   top: 30,
   outerwear: 40,
+  accessory: 50,
 };
 
 /** Only tops can be tucked, into a bottom (trousers or skirt). */

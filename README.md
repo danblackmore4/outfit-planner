@@ -26,13 +26,24 @@ cp .env.example .env.local   # then fill in your Supabase URL and publishable ke
 pnpm dev                     # http://localhost:3000
 ```
 
-The app runs without Supabase settings. Sign-in and data features need them once they're built.
+The app runs without Supabase settings, but sign-in and the wardrobe need them.
 
 ### Setting up Supabase (one-time)
 
 1. Create a free project at [supabase.com](https://supabase.com). Pick the London region.
 2. Go to Project Settings > API Keys and copy the project URL and the **publishable** key into `.env.local`.
 3. Never put the secret key in `.env.local` or in any `NEXT_PUBLIC_` variable. Anything starting with `NEXT_PUBLIC_` is sent to the browser.
+4. Create the tables: open SQL Editor > New query, paste in each file from `supabase/migrations/` (oldest first) and press Run.
+5. Authentication > URL Configuration: set **Site URL** to your live address (or `http://localhost:3000` for now) and add `http://localhost:3000/auth/callback` and `https://<your-vercel-address>/auth/callback` to **Redirect URLs**.
+6. While building, you can turn off Authentication > Sign In / Providers > Email > **Confirm email** so new accounts work straight away. Turn it back on before real users arrive.
+
+### Google sign-in (optional)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then APIs & Services > Credentials > Create credentials > OAuth client ID > Web application.
+2. Under Authorised redirect URIs, add the callback URL that Supabase shows in Authentication > Sign In / Providers > Google.
+3. Paste the client ID and secret into that Supabase page and turn Google on.
+
+Until then the "Continue with Google" button shows an error; email sign-in works without it.
 
 ## Scripts
 
@@ -41,20 +52,30 @@ The app runs without Supabase settings. Sign-in and data features need them once
 | `pnpm dev` | Runs the app locally and reloads it when you change files. |
 | `pnpm lint` | Checks the code for common mistakes. |
 | `pnpm typecheck` | Checks that the TypeScript types line up. |
+| `pnpm test` | Runs the unit tests (Vitest). |
 | `pnpm build` | Builds the production version. |
 
-GitHub Actions runs lint, typecheck and build on every push and pull request.
+GitHub Actions runs lint, typecheck, test and build on every push and pull request.
 
 ## Project layout
 
 ```
 src/
   app/                 Pages. Each folder is a URL: app/explore/page.tsx is /explore.
+    (account)/         Sign-in, sign-up and welcome pages, and their server actions.
+                       Brackets group folders without adding to the URL.
+    wardrobe/          The wardrobe: list, add (/wardrobe/new) and edit (/wardrobe/[id]).
+    api/products/      Reads shop pages and fetches product pictures for the add flow.
     layout.tsx         The shell around every page (nav bar, fonts).
     globals.css        Tailwind and the colour palette.
   components/          Reusable UI pieces.
-  lib/supabase/        Supabase clients for the browser, the server and the proxy.
+  lib/account/         Account rules (age, usernames) and who is signed in.
+  lib/cutout/          Background-removal maths.
+  lib/products/        Product page reader and safe fetching.
+  lib/supabase/        Supabase clients and the database's TypeScript types.
   proxy.ts             Runs before each request and keeps the user's session fresh.
+supabase/migrations/   The database: tables, privacy rules and storage.
+public/models/         The mannequin and the background-removal model.
 ```
 
 ## TypeScript primer
