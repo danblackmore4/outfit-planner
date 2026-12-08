@@ -30,7 +30,7 @@ type BodyModelProps = {
   onBackgroundClick: () => void;
 };
 
-/** The 3D body. Drag sideways on a body part to widen or narrow it, or drag the head up and down to change height. */
+/** The 3D mannequin. Drag sideways on a body part to widen or narrow it, or drag the head up and down to change height. */
 export function BodyModel({ body, onChange, onBackgroundClick }: BodyModelProps) {
   const parts = useMemo(() => buildBodyParts(body), [body]);
   const drag = useRef<Drag | null>(null);
@@ -84,7 +84,12 @@ export function BodyModel({ body, onChange, onBackgroundClick }: BodyModelProps)
     >
       {parts.map((geometry, i) => (
         <mesh key={i} geometry={geometry} renderOrder={0}>
-          <meshStandardMaterial color={body.skinTone} roughness={0.75} />
+          <meshPhysicalMaterial
+            color={body.skinTone}
+            roughness={0.6}
+            clearcoat={0.35}
+            clearcoatRoughness={0.45}
+          />
         </mesh>
       ))}
     </group>
