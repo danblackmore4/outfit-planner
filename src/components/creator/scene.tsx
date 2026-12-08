@@ -86,8 +86,8 @@ export default function Scene({ body, layers, selectedUid, onBodyChange, onSelec
       <directionalLight position={[1.5, 3, 4]} intensity={0.75} />
       <directionalLight position={[-2.5, 1.5, -1]} intensity={0.5} />
       <FloorShadow />
-      <BodyModel body={body} onChange={onBodyChange} onBackgroundClick={() => onSelect(null)} />
       <Suspense fallback={null}>
+        <BodyModel body={body} onChange={onBodyChange} onBackgroundClick={() => onSelect(null)} />
         {layers.map((item, index) => {
           const garment = findGarment(item.garmentId);
           if (!garment) return null;

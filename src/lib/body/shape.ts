@@ -1,10 +1,12 @@
-// The user's body shape and the maths that turns it into measurements.
+// The user's body shape and the maths that reshapes the mannequin to match it.
 // All lengths are in metres. y = 0 is the floor, x = 0 is the centre line.
+
+import { ARMPIT_Y, ARM_LINE, BODY_HALF_WIDTH, HAND_BOTTOM_Y } from "./mannequin-profile";
 
 export type BodyShape = {
   /** Standing height in metres. */
   height: number;
-  /** Width multipliers, where 1 is the default body. */
+  /** Width multipliers, where 1 is the default mannequin. */
   shoulders: number;
   bust: number;
   waist: number;
@@ -33,8 +35,11 @@ export const SKIN_TONES = [
   "#3f2819",
 ] as const;
 
+/** The mannequin model is 1.68 m tall; other heights scale it. */
+export const MODEL_HEIGHT = 1.68;
+
 export const DEFAULT_BODY: BodyShape = {
-  height: 1.68,
+  height: MODEL_HEIGHT,
   shoulders: 1,
   bust: 1,
   waist: 1,
@@ -43,154 +48,104 @@ export const DEFAULT_BODY: BodyShape = {
   skinTone: SKIN_TONES[2],
 };
 
-/** Half-widths of the default body, in metres. */
-const BASE = {
-  shoulders: 0.2,
-  bust: 0.155,
-  waist: 0.13,
-  hips: 0.175,
-  thigh: 0.075,
-  knee: 0.047,
-  calf: 0.05,
-  ankle: 0.033,
-} as const;
-
-/** Heights of body landmarks as a fraction of total height. */
+/** Where each measurement sits on the mannequin, as a fraction of its height. */
 export const LANDMARKS = {
-  ankle: 0.045,
-  calf: 0.18,
   knee: 0.28,
-  crotch: 0.47,
-  hip: 0.52,
-  waist: 0.62,
-  bust: 0.72,
-  shoulder: 0.82,
-  neck: 0.87,
+  crotch: 0.46,
+  hip: 0.5,
+  waist: 0.643,
+  bust: 0.735,
+  shoulder: 0.8,
+  neck: 0.86,
 } as const;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/**
- * A horizontal slice through a body part: centre x, half-width rx, and how far
- * the surface reaches forward (rz) and backward (rb) from the centre.
- */
-export type Slice = { y: number; cx: number; rx: number; rz: number; rb: number };
-
-function slice(y: number, rx: number, rz: number, rb = rz, cx = 0): Slice {
-  return { y, cx, rx, rz, rb };
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
 }
 
-/**
- * Key slices of the mannequin's torso, from the closed base between the legs up
- * through the neck (the top ends inside the head). Shaped like a fashion
- * mannequin: sloped shoulders, defined bust and waist, rounded seat.
- */
-export function torsoKeys(shape: BodyShape): Slice[] {
-  const H = shape.height;
-  const { hips, waist, bust, shoulders } = shape;
-  const hip = BASE.hips * hips;
-  const sh = BASE.shoulders * shoulders;
-  return [
-    slice(0.44 * H, hip * 0.2, 0.02, 0.03),
-    slice(0.455 * H, hip * 0.62, 0.055, 0.075),
-    slice(LANDMARKS.crotch * H, hip * 0.84, 0.072, 0.098),
-    slice(0.495 * H, hip * 0.96, 0.08, 0.112),
-    slice(LANDMARKS.hip * H, hip, 0.082, 0.108),
-    slice(0.57 * H, hip * 0.45 + BASE.waist * waist * 0.6, 0.078, 0.085),
-    slice(LANDMARKS.waist * H, BASE.waist * waist, 0.072 * Math.sqrt(waist), 0.072 * Math.sqrt(waist)),
-    slice(0.665 * H, BASE.bust * bust * 0.9, 0.082, 0.078),
-    slice(LANDMARKS.bust * H, BASE.bust * bust, 0.1 + 0.03 * (bust - 1), 0.08),
-    slice(0.76 * H, sh * 0.84, 0.085, 0.08),
-    slice(0.795 * H, sh * 0.92, 0.068, 0.072),
-    slice(LANDMARKS.shoulder * H, sh * 0.8, 0.058, 0.064),
-    slice(0.842 * H, sh * 0.46, 0.05, 0.052),
-    slice(0.862 * H, 0.05, 0.045, 0.046),
-    slice(0.89 * H, 0.043, 0.042, 0.042),
-    slice(0.905 * H, 0.042, 0.04, 0.04),
-  ];
-}
-
-/** Distance of each leg's centre line from the body's centre line, at the hip. */
-export function legOffset(shape: BodyShape): number {
-  return BASE.hips * shape.hips * 0.5;
-}
-
-/** Key slices of one leg (side 1 is the right; -1 mirrors it) from inside the foot up into the pelvis. */
-export function legKeys(shape: BodyShape, side: 1 | -1 = 1): Slice[] {
-  const H = shape.height;
-  const top = legOffset(shape) * side;
-  // Knees and ankles sit a little closer together than the hips, as in a natural stance.
-  const low = top * 0.88;
-  const l = shape.legs;
-  return [
-    slice(0.02 * H, BASE.ankle * 0.95, 0.03, 0.03, low),
-    slice(LANDMARKS.ankle * H, BASE.ankle, BASE.ankle, BASE.ankle, low),
-    slice(0.11 * H, BASE.calf * l * 0.78, 0.036 * l, 0.042 * l, low),
-    slice(LANDMARKS.calf * H, BASE.calf * l, 0.04 * l, 0.056 * l, low + (top - low) * 0.15),
-    slice(0.245 * H, BASE.knee * l * 1.02, 0.042 * l, 0.045 * l, low + (top - low) * 0.3),
-    slice(LANDMARKS.knee * H, BASE.knee * l, 0.046 * l, 0.042 * l, low + (top - low) * 0.38),
-    slice(0.36 * H, BASE.thigh * l * 0.82, 0.058 * l, 0.06 * l, low + (top - low) * 0.65),
-    slice((LANDMARKS.crotch - 0.03) * H, BASE.thigh * l, 0.07 * l, 0.072 * l, top * 0.97),
-    slice((LANDMARKS.hip - 0.01) * H, BASE.thigh * l * 1.02, 0.07 * l, 0.075 * l, top),
-  ];
-}
-
-function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
-}
-
-/** Smooth (Catmull-Rom) interpolation between key slices at height y. Exact at each key. */
-export function sliceAt(keys: Slice[], y: number): Slice {
-  if (y <= keys[0].y) return { ...keys[0], y };
-  const last = keys[keys.length - 1];
-  if (y >= last.y) return { ...last, y };
-  for (let i = 0; i < keys.length - 1; i++) {
-    const a = keys[i];
-    const b = keys[i + 1];
-    if (y >= a.y && y <= b.y) {
-      const before = keys[Math.max(0, i - 1)];
-      const after = keys[Math.min(keys.length - 1, i + 2)];
-      const t = (y - a.y) / (b.y - a.y);
-      const field = (k: "cx" | "rx" | "rz" | "rb") => catmullRom(before[k], a[k], b[k], after[k], t);
-      return {
-        y,
-        cx: field("cx"),
-        rx: Math.max(0.001, field("rx")),
-        rz: Math.max(0.001, field("rz")),
-        rb: Math.max(0.001, field("rb")),
-      };
-    }
+/** Linear lookup in a list of [x, y] points, eased between points so the body stays smooth. */
+function easedLookup(points: readonly (readonly [number, number])[], x: number): number {
+  if (x <= points[0][0]) return points[0][1];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x0, y0] = points[i];
+    const [x1, y1] = points[i + 1];
+    if (x <= x1) return y0 + (y1 - y0) * smooth((x - x0) / (x1 - x0));
   }
-  return { ...last, y };
+  return points[points.length - 1][1];
 }
 
 /**
- * Half-width of the body's front silhouette at height y, ignoring the arms.
+ * How much wider (or narrower) the body is than the default mannequin at a
+ * given fraction of its height. Each slider controls its own band, and the
+ * bands blend smoothly into each other. The neck and head never change.
+ */
+export function widthMultiplier(shape: BodyShape, fraction: number): number {
+  const ankles = 1 + (shape.legs - 1) * 0.5;
+  return easedLookup(
+    [
+      [0, ankles],
+      [0.1, shape.legs],
+      [LANDMARKS.knee, shape.legs],
+      [0.4, shape.legs],
+      [LANDMARKS.hip, shape.hips],
+      [0.55, shape.hips],
+      [LANDMARKS.waist, shape.waist],
+      [LANDMARKS.bust, shape.bust],
+      [LANDMARKS.shoulder, shape.shoulders],
+      [0.835, shape.shoulders],
+      [LANDMARKS.neck, 1],
+    ],
+    fraction,
+  );
+}
+
+/** Depth changes a little less than width, so a wider body doesn't balloon forwards. */
+export function depthMultiplier(shape: BodyShape, fraction: number): number {
+  return 1 + (widthMultiplier(shape, fraction) - 1) * 0.8;
+}
+
+/** Half-width of the default mannequin's outline (arms excluded) at height y. */
+export function modelHalfWidth(y: number): number {
+  const i = clamp(y * 100, 0, BODY_HALF_WIDTH.length - 1);
+  const lo = Math.floor(i);
+  const hi = Math.min(lo + 1, BODY_HALF_WIDTH.length - 1);
+  return BODY_HALF_WIDTH[lo] + (BODY_HALF_WIDTH[hi] - BODY_HALF_WIDTH[lo]) * (i - lo);
+}
+
+/**
+ * Half-width of the body's front outline at height y, ignoring the arms.
  * Clothes are stretched sideways by the ratio of this value between the
- * user's body and the default body.
+ * user's body and the default mannequin.
  */
 export function silhouetteHalfWidth(shape: BodyShape, y: number): number {
-  const crotchY = LANDMARKS.crotch * shape.height;
-  if (y >= crotchY) {
-    return sliceAt(torsoKeys(shape), y).rx;
-  }
-  const leg = sliceAt(legKeys(shape), y);
-  return leg.cx + leg.rx;
+  const k = shape.height / MODEL_HEIGHT;
+  return modelHalfWidth(y / k) * widthMultiplier(shape, y / shape.height);
 }
 
-/** Where the arms hang: shoulder joint and wrist, for the right arm. */
-export function armLine(shape: BodyShape): { shoulder: [number, number]; wrist: [number, number] } {
-  const H = shape.height;
-  const shoulderX = BASE.shoulders * shape.shoulders * 0.9;
-  const hipX = BASE.hips * shape.hips;
-  return {
-    shoulder: [shoulderX, 0.81 * H],
-    wrist: [Math.max(hipX + 0.06, shoulderX + 0.02), 0.485 * H],
-  };
+/**
+ * How far sideways the arm moves at height y on the default mannequin. At the
+ * shoulder it moves with the shoulders; further down it also clears wider hips.
+ */
+export function armShift(shape: BodyShape, modelY: number): number {
+  const atShoulder = modelHalfWidth(ARMPIT_Y) * (widthMultiplier(shape, ARMPIT_Y / MODEL_HEIGHT) - 1);
+  const hipY = ARM_LINE.wrist[1];
+  const atHip = modelHalfWidth(hipY) * (widthMultiplier(shape, hipY / MODEL_HEIGHT) - 1);
+  const t = clamp((ARMPIT_Y - modelY) / (ARMPIT_Y - HAND_BOTTOM_Y), 0, 1);
+  return atShoulder + (Math.max(atShoulder, atHip) - atShoulder) * smooth(t);
+}
+
+/** x of the arm's centre line at height y (right arm), for a body of this shape. */
+export function armCenterX(shape: BodyShape, y: number): number {
+  const k = shape.height / MODEL_HEIGHT;
+  const modelY = y / k;
+  const [sx, sy] = ARM_LINE.shoulder;
+  const [wx, wy] = ARM_LINE.wrist;
+  const t = clamp((sy - modelY) / (sy - wy), 0, 1);
+  return sx + (wx - sx) * t + armShift(shape, modelY);
 }
 
 /** Which width a drag at height y on the body should change. */
@@ -198,24 +153,24 @@ export function regionAt(shape: BodyShape, y: number): WidthKey | "height" {
   const f = y / shape.height;
   if (f > 0.88) return "height";
   if (f > 0.775) return "shoulders";
-  if (f > 0.67) return "bust";
-  if (f > 0.575) return "waist";
-  if (f > 0.4) return "hips";
+  if (f > 0.69) return "bust";
+  if (f > 0.585) return "waist";
+  if (f > 0.42) return "hips";
   return "legs";
 }
 
-/** Default half-width for a width key, used to turn a drag distance into a multiplier change. */
+/** Typical half-width for a width key, used to turn a drag distance into a multiplier change. */
 export function baseHalfWidth(key: WidthKey): number {
   switch (key) {
     case "shoulders":
-      return BASE.shoulders;
+      return 0.19;
     case "bust":
-      return BASE.bust;
+      return 0.13;
     case "waist":
-      return BASE.waist;
+      return 0.115;
     case "hips":
-      return BASE.hips;
+      return 0.165;
     case "legs":
-      return BASE.thigh * 2;
+      return 0.13;
   }
 }

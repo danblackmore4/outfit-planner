@@ -1,9 +1,10 @@
 "use client";
 
-import { type ThreeEvent } from "@react-three/fiber";
+import { type ThreeEvent, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { buildBodyParts } from "@/lib/body/geometry";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { deformMannequin } from "@/lib/body/deform";
 import {
   type BodyShape,
   type WidthKey,
@@ -14,7 +15,42 @@ import {
   regionAt,
 } from "@/lib/body/shape";
 
+const MODEL_URL = "/models/mannequin.glb";
 const FRONT_PLANE = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+type Mannequin = {
+  geometry: THREE.BufferGeometry;
+  base: Float32Array;
+  armWeights: ArrayLike<number>;
+};
+
+/** Takes the mannequin mesh out of the loaded file and keeps a copy of its original shape. */
+function prepareMannequin(gltf: { scene: THREE.Object3D }): Mannequin {
+  let source: THREE.BufferGeometry | null = null;
+  gltf.scene.traverse((object) => {
+    if (!source && object instanceof THREE.Mesh) source = object.geometry as THREE.BufferGeometry;
+  });
+  if (!source) throw new Error("The mannequin model has no mesh.");
+  const geometry = (source as THREE.BufferGeometry).clone();
+  const position = geometry.getAttribute("position");
+  const armWeight = geometry.getAttribute("_armweight");
+  return {
+    geometry,
+    base: new Float32Array(position.array as ArrayLike<number>),
+    armWeights: armWeight ? (armWeight.array as ArrayLike<number>) : new Float32Array(position.count),
+  };
+}
+
+// three.js geometry is meant to be changed in place, so this lives outside the
+// component, where React's rules about not changing hook values don't apply.
+function applyShape(mannequin: Mannequin, body: BodyShape) {
+  const position = mannequin.geometry.getAttribute("position") as THREE.BufferAttribute;
+  deformMannequin(mannequin.base, mannequin.armWeights, body, position.array as Float32Array);
+  position.needsUpdate = true;
+  // Clicks are found with the bounds, so keep them up to date.
+  mannequin.geometry.computeBoundingBox();
+  mannequin.geometry.computeBoundingSphere();
+}
 
 type Drag = {
   pointerId: number;
@@ -32,11 +68,12 @@ type BodyModelProps = {
 
 /** The 3D mannequin. Drag sideways on a body part to widen or narrow it, or drag the head up and down to change height. */
 export function BodyModel({ body, onChange, onBackgroundClick }: BodyModelProps) {
-  const parts = useMemo(() => buildBodyParts(body), [body]);
+  const gltf = useLoader(GLTFLoader, MODEL_URL);
+  const mannequin = useMemo(() => prepareMannequin(gltf), [gltf]);
   const drag = useRef<Drag | null>(null);
 
-  // Free the old geometry's GPU memory whenever the body is rebuilt.
-  useEffect(() => () => parts.forEach((g) => g.dispose()), [parts]);
+  useEffect(() => applyShape(mannequin, body), [mannequin, body]);
+  useEffect(() => () => mannequin.geometry.dispose(), [mannequin]);
 
   function pointOnPlane(e: ThreeEvent<PointerEvent>): THREE.Vector3 | null {
     return e.ray.intersectPlane(FRONT_PLANE, new THREE.Vector3());
@@ -76,22 +113,15 @@ export function BodyModel({ body, onChange, onBackgroundClick }: BodyModelProps)
   }
 
   return (
-    <group
+    <mesh
+      geometry={mannequin.geometry}
+      renderOrder={0}
       onPointerDown={handleDown}
       onPointerMove={handleMove}
       onPointerUp={handleUp}
       onPointerCancel={handleUp}
     >
-      {parts.map((geometry, i) => (
-        <mesh key={i} geometry={geometry} renderOrder={0}>
-          <meshPhysicalMaterial
-            color={body.skinTone}
-            roughness={0.6}
-            clearcoat={0.35}
-            clearcoatRoughness={0.45}
-          />
-        </mesh>
-      ))}
-    </group>
+      <meshPhysicalMaterial color={body.skinTone} roughness={0.5} clearcoat={0.15} clearcoatRoughness={0.5} />
+    </mesh>
   );
 }

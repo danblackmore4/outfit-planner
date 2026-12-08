@@ -1,37 +1,65 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BODY, LANDMARKS, regionAt, silhouetteHalfWidth } from "./shape";
+import { ARM_LINE } from "./mannequin-profile";
+import {
+  DEFAULT_BODY,
+  LANDMARKS,
+  armCenterX,
+  regionAt,
+  silhouetteHalfWidth,
+  widthMultiplier,
+} from "./shape";
 
-describe("silhouetteHalfWidth", () => {
-  it("is widest at the shoulders and narrowest at the waist on the torso", () => {
-    const H = DEFAULT_BODY.height;
-    const waist = silhouetteHalfWidth(DEFAULT_BODY, LANDMARKS.waist * H);
-    const hips = silhouetteHalfWidth(DEFAULT_BODY, LANDMARKS.hip * H);
-    const shoulders = silhouetteHalfWidth(DEFAULT_BODY, 0.795 * H);
-    expect(waist).toBeLessThan(hips);
-    expect(hips).toBeLessThan(shoulders);
+const H = DEFAULT_BODY.height;
+
+describe("the default mannequin", () => {
+  it("has a waist narrower than its hips", () => {
+    expect(silhouetteHalfWidth(DEFAULT_BODY, LANDMARKS.waist * H)).toBeLessThan(
+      silhouetteHalfWidth(DEFAULT_BODY, LANDMARKS.hip * H),
+    );
   });
 
-  it("grows when the hips slider goes up", () => {
-    const y = LANDMARKS.hip * DEFAULT_BODY.height;
+  it("has no width change anywhere", () => {
+    for (let f = 0; f <= 1; f += 0.05) expect(widthMultiplier(DEFAULT_BODY, f)).toBeCloseTo(1);
+  });
+
+  it("is positive all the way up", () => {
+    for (let y = 0.02; y < H; y += 0.05) expect(silhouetteHalfWidth(DEFAULT_BODY, y)).toBeGreaterThan(0);
+  });
+});
+
+describe("sliders", () => {
+  it("each change their own part of the body", () => {
     const wider = { ...DEFAULT_BODY, hips: 1.2 };
-    expect(silhouetteHalfWidth(wider, y)).toBeCloseTo(silhouetteHalfWidth(DEFAULT_BODY, y) * 1.2);
+    const hipY = LANDMARKS.hip * H;
+    expect(silhouetteHalfWidth(wider, hipY)).toBeCloseTo(silhouetteHalfWidth(DEFAULT_BODY, hipY) * 1.2);
+    const bustY = LANDMARKS.bust * H;
+    expect(silhouetteHalfWidth(wider, bustY)).toBeCloseTo(silhouetteHalfWidth(DEFAULT_BODY, bustY));
   });
 
-  it("is positive all the way down the legs", () => {
-    for (let y = 0.05; y < 0.8; y += 0.05) {
-      expect(silhouetteHalfWidth(DEFAULT_BODY, y)).toBeGreaterThan(0);
-    }
+  it("never change the neck and head", () => {
+    const changed = { ...DEFAULT_BODY, shoulders: 1.3, bust: 1.3 };
+    expect(widthMultiplier(changed, 0.9)).toBe(1);
+  });
+
+  it("move the arms out with wider shoulders, and further down with wider hips", () => {
+    const wideShoulders = { ...DEFAULT_BODY, shoulders: 1.3 };
+    const shoulderY = ARM_LINE.shoulder[1];
+    expect(armCenterX(wideShoulders, shoulderY)).toBeGreaterThan(armCenterX(DEFAULT_BODY, shoulderY));
+
+    const wideHips = { ...DEFAULT_BODY, hips: 1.3 };
+    const wristY = ARM_LINE.wrist[1];
+    expect(armCenterX(wideHips, wristY)).toBeGreaterThan(armCenterX(DEFAULT_BODY, wristY));
+    expect(armCenterX(wideHips, shoulderY)).toBeCloseTo(armCenterX(DEFAULT_BODY, shoulderY));
   });
 });
 
 describe("regionAt", () => {
   it("maps heights on the body to the measurement a drag changes", () => {
-    const H = DEFAULT_BODY.height;
     expect(regionAt(DEFAULT_BODY, 0.95 * H)).toBe("height");
     expect(regionAt(DEFAULT_BODY, 0.8 * H)).toBe("shoulders");
-    expect(regionAt(DEFAULT_BODY, 0.72 * H)).toBe("bust");
-    expect(regionAt(DEFAULT_BODY, 0.62 * H)).toBe("waist");
-    expect(regionAt(DEFAULT_BODY, 0.5 * H)).toBe("hips");
+    expect(regionAt(DEFAULT_BODY, LANDMARKS.bust * H)).toBe("bust");
+    expect(regionAt(DEFAULT_BODY, LANDMARKS.waist * H)).toBe("waist");
+    expect(regionAt(DEFAULT_BODY, LANDMARKS.hip * H)).toBe("hips");
     expect(regionAt(DEFAULT_BODY, 0.2 * H)).toBe("legs");
   });
 });
