@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copied runtime files (scripts/copy-ort.mjs), not our code.
+    "public/ort/**",
   ]),
 ]);
 
