@@ -4,7 +4,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import type { BodyShape } from "@/lib/body/shape";
+import type { BodySection, BodyShape } from "@/lib/body/shape";
 import { findGarment } from "@/lib/clothing/garments";
 import { type ItemTransform, type PlacedItem, tuckCutY } from "@/lib/outfit/outfit";
 import { BodyModel } from "./body-model";
@@ -68,11 +68,12 @@ export type SceneProps = {
   layers: PlacedItem[];
   selectedUid: string | null;
   onBodyChange: (changes: Partial<BodyShape>) => void;
+  onHoverSection: (section: BodySection | null) => void;
   onSelect: (uid: string | null) => void;
   onTransform: (uid: string, changes: Partial<ItemTransform>) => void;
 };
 
-export default function Scene({ body, layers, selectedUid, onBodyChange, onSelect, onTransform }: SceneProps) {
+export default function Scene({ body, layers, selectedUid, onBodyChange, onHoverSection, onSelect, onTransform }: SceneProps) {
   return (
     <Canvas
       orthographic
@@ -87,7 +88,12 @@ export default function Scene({ body, layers, selectedUid, onBodyChange, onSelec
       <directionalLight position={[-2.5, 1.5, -1]} intensity={0.5} />
       <FloorShadow />
       <Suspense fallback={null}>
-        <BodyModel body={body} onChange={onBodyChange} onBackgroundClick={() => onSelect(null)} />
+        <BodyModel
+          body={body}
+          onChange={onBodyChange}
+          onBackgroundClick={() => onSelect(null)}
+          onHoverSection={onHoverSection}
+        />
         {layers.map((item, index) => {
           const garment = findGarment(item.garmentId);
           if (!garment) return null;

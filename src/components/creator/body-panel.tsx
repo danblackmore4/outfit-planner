@@ -1,27 +1,20 @@
 "use client";
 
-import {
-  type BodyShape,
-  type WidthKey,
-  HEIGHT_LIMITS,
-  SKIN_TONES,
-  WIDTH_KEYS,
-  WIDTH_LIMITS,
-} from "@/lib/body/shape";
-
-const WIDTH_LABELS: Record<WidthKey, string> = {
-  shoulders: "Shoulders",
-  bust: "Bust",
-  waist: "Waist",
-  hips: "Hips",
-  legs: "Legs",
-};
+import { type BodyShape, CHROME, SECTIONS, SKIN_TONES } from "@/lib/body/shape";
 
 type BodyPanelProps = {
   body: BodyShape;
   onChange: (changes: Partial<BodyShape>) => void;
   onReset: () => void;
 };
+
+/** Shows each section's current size. The shaping itself happens by dragging on the mannequin. */
+function sectionValue(body: BodyShape, key: (typeof SECTIONS)[number]["key"]): string {
+  return key === "height" ? `${Math.round(body.height * 100)} cm` : `${Math.round(body[key] * 100)}%`;
+}
+
+const SWATCH =
+  "size-7 rounded-full border border-stone-300 ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-accent";
 
 export function BodyPanel({ body, onChange, onReset }: BodyPanelProps) {
   return (
@@ -33,34 +26,31 @@ export function BodyPanel({ body, onChange, onReset }: BodyPanelProps) {
         </button>
       </div>
       <p className="text-xs text-muted">
-        Drag sideways on the body to reshape it, or drag the head up or down to change height.
+        Hover over the mannequin to see its sections. Drag a section sideways to reshape it, or drag the head
+        up or down to change height.
       </p>
 
-      <Slider
-        label="Height"
-        value={body.height}
-        min={HEIGHT_LIMITS.min}
-        max={HEIGHT_LIMITS.max}
-        step={0.01}
-        display={`${Math.round(body.height * 100)} cm`}
-        onChange={(height) => onChange({ height })}
-      />
-      {WIDTH_KEYS.map((key) => (
-        <Slider
-          key={key}
-          label={WIDTH_LABELS[key]}
-          value={body[key]}
-          min={WIDTH_LIMITS.min}
-          max={WIDTH_LIMITS.max}
-          step={0.01}
-          display={`${Math.round(body[key] * 100)}%`}
-          onChange={(value) => onChange({ [key]: value })}
-        />
-      ))}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        {SECTIONS.map(({ key, label }) => (
+          <div key={key} className="contents">
+            <dt>{label}</dt>
+            <dd className="text-right tabular-nums text-muted">{sectionValue(body, key)}</dd>
+          </div>
+        ))}
+      </dl>
 
       <fieldset>
-        <legend className="mb-2 text-sm">Skin tone</legend>
+        <legend className="mb-2 text-sm">Finish</legend>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-label="Chrome finish"
+            title="Chrome"
+            aria-pressed={body.skinTone === CHROME}
+            onClick={() => onChange({ skinTone: CHROME })}
+            className={SWATCH}
+            style={{ background: "linear-gradient(135deg, #f5f5f4 0%, #a8a29e 45%, #fafaf9 60%, #78716c 100%)" }}
+          />
           {SKIN_TONES.map((tone) => (
             <button
               key={tone}
@@ -68,7 +58,7 @@ export function BodyPanel({ body, onChange, onReset }: BodyPanelProps) {
               aria-label={`Skin tone ${tone}`}
               aria-pressed={body.skinTone === tone}
               onClick={() => onChange({ skinTone: tone })}
-              className="size-7 rounded-full border-2 border-transparent ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-accent"
+              className={SWATCH}
               style={{ backgroundColor: tone }}
             />
           ))}

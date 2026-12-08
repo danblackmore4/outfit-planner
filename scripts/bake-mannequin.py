@@ -27,6 +27,7 @@ def acc(i):
 prim = j['meshes'][0]['primitives'][0]
 pos = acc(prim['attributes']['POSITION']).astype(np.float64)
 nrm = acc(prim['attributes']['NORMAL']).astype(np.float64)
+uv = acc(prim['attributes']['TEXCOORD_0']).astype(np.float32)
 tri = acc(prim['indices']).astype(np.int64).reshape(-1, 3)
 
 PLATE_TOP = -0.937
@@ -38,7 +39,7 @@ keep_tri = ~drop[tri].any(axis=1)
 tri = tri[keep_tri]
 used = np.unique(tri)
 remap = -np.ones(len(pos), dtype=np.int64); remap[used] = np.arange(len(used))
-pos = pos[used]; nrm = nrm[used]; tri = remap[tri]
+pos = pos[used]; nrm = nrm[used]; uv = uv[used]; tri = remap[tri]
 
 H = 1.68
 s = H / (HEAD_TOP - PLATE_TOP)
@@ -112,24 +113,34 @@ def arm_at(yy):
     return arm_center(yy)
 
 # --- Write GLB -----------------------------------------------------------------
-P = pos.astype(np.float32); N = nrm.astype(np.float32); W = w.astype(np.float32)
+# Geometry, the arm weights, and the model's own chrome material and textures.
+P = pos.astype(np.float32); N = nrm.astype(np.float32); W = w.astype(np.float32); UV = uv.astype(np.float32)
 I = tri.astype(np.uint16 if len(P) < 65535 else np.uint32).ravel()
-chunks = [P.tobytes(), N.tobytes(), W.tobytes(), I.tobytes()]
+def view_bytes(i):
+    bv = j['bufferViews'][i]
+    return bin_[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']]
+images = [view_bytes(img['bufferView']) for img in j['images']]
+chunks = [P.tobytes(), N.tobytes(), UV.tobytes(), W.tobytes(), I.tobytes()] + images
 views, offset, blob = [], 0, b''
 for c in chunks:
     pad = (-len(c)) % 4
     views.append({'buffer': 0, 'byteOffset': offset, 'byteLength': len(c)})
     blob += c + b'\0' * pad; offset += len(c) + pad
 gl = {
-    'asset': {'version': '2.0', 'generator': 'outfit-planner bake.py'},
+    'asset': {'version': '2.0', 'generator': 'outfit-planner bake-mannequin.py'},
     'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0, 'name': 'Mannequin'}],
-    'meshes': [{'name': 'Mannequin', 'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1, '_ARMWEIGHT': 2}, 'indices': 3}]}],
+    'meshes': [{'name': 'Mannequin', 'primitives': [{
+        'attributes': {'POSITION': 0, 'NORMAL': 1, 'TEXCOORD_0': 2, '_ARMWEIGHT': 3}, 'indices': 4, 'material': 0}]}],
+    'materials': j['materials'],
+    'textures': j['textures'],
+    'images': [{'mimeType': img['mimeType'], 'name': img.get('name', ''), 'bufferView': 5 + k} for k, img in enumerate(j['images'])],
     'buffers': [{'byteLength': len(blob)}], 'bufferViews': views,
     'accessors': [
         {'bufferView': 0, 'componentType': 5126, 'count': len(P), 'type': 'VEC3', 'min': P.min(0).tolist(), 'max': P.max(0).tolist()},
         {'bufferView': 1, 'componentType': 5126, 'count': len(N), 'type': 'VEC3'},
-        {'bufferView': 2, 'componentType': 5126, 'count': len(W), 'type': 'SCALAR'},
-        {'bufferView': 3, 'componentType': 5123 if I.dtype == np.uint16 else 5125, 'count': len(I), 'type': 'SCALAR'},
+        {'bufferView': 2, 'componentType': 5126, 'count': len(UV), 'type': 'VEC2'},
+        {'bufferView': 3, 'componentType': 5126, 'count': len(W), 'type': 'SCALAR'},
+        {'bufferView': 4, 'componentType': 5123 if I.dtype == np.uint16 else 5125, 'count': len(I), 'type': 'SCALAR'},
     ],
 }
 js = json.dumps(gl, separators=(',', ':')).encode(); js += b' ' * ((-len(js)) % 4)

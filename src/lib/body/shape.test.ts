@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ARM_LINE } from "./mannequin-profile";
 import {
+  CHROME,
   DEFAULT_BODY,
+  sectionAt,
+  sectionRange,
   LANDMARKS,
   armCenterX,
   regionAt,
@@ -61,5 +64,34 @@ describe("regionAt", () => {
     expect(regionAt(DEFAULT_BODY, LANDMARKS.waist * H)).toBe("waist");
     expect(regionAt(DEFAULT_BODY, LANDMARKS.hip * H)).toBe("hips");
     expect(regionAt(DEFAULT_BODY, 0.2 * H)).toBe("legs");
+  });
+});
+
+describe("sectionAt", () => {
+  it("splits the body into sections from feet to head", () => {
+    expect(sectionAt(0.2)).toBe("legs");
+    expect(sectionAt(0.5)).toBe("hips");
+    expect(sectionAt(0.64)).toBe("waist");
+    expect(sectionAt(0.73)).toBe("bust");
+    expect(sectionAt(0.8)).toBe("shoulders");
+    expect(sectionAt(0.95)).toBe("height");
+  });
+
+  it("scales with the body's height", () => {
+    const tall = { ...DEFAULT_BODY, height: 1.9 };
+    expect(regionAt(tall, 0.64 * 1.9)).toBe("waist");
+  });
+
+  it("starts with the chrome finish", () => {
+    expect(DEFAULT_BODY.skinTone).toBe(CHROME);
+  });
+});
+
+describe("sectionRange", () => {
+  it("matches sectionAt inside each section", () => {
+    for (const key of ["legs", "hips", "waist", "bust", "shoulders", "height"] as const) {
+      const [bottom, top] = sectionRange(key);
+      expect(sectionAt((Math.max(bottom, 0) + Math.min(top, 1)) / 2)).toBe(key);
+    }
   });
 });

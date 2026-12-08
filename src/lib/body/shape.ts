@@ -12,9 +12,12 @@ export type BodyShape = {
   waist: number;
   hips: number;
   legs: number;
-  /** Skin colour as a CSS hex string. */
+  /** The mannequin's finish: "chrome", or a skin colour as a CSS hex string. */
   skinTone: string;
 };
+
+/** The model's own polished finish, used by default. */
+export const CHROME = "chrome";
 
 /** The measurements a width slider controls. */
 export type WidthKey = "shoulders" | "bust" | "waist" | "hips" | "legs";
@@ -45,7 +48,7 @@ export const DEFAULT_BODY: BodyShape = {
   waist: 1,
   hips: 1,
   legs: 1,
-  skinTone: SKIN_TONES[2],
+  skinTone: CHROME,
 };
 
 /** Where each measurement sits on the mannequin, as a fraction of its height. */
@@ -148,15 +151,47 @@ export function armCenterX(shape: BodyShape, y: number): number {
   return sx + (wx - sx) * t + armShift(shape, modelY);
 }
 
-/** Which width a drag at height y on the body should change. */
-export function regionAt(shape: BodyShape, y: number): WidthKey | "height" {
-  const f = y / shape.height;
-  if (f > 0.88) return "height";
-  if (f > 0.775) return "shoulders";
-  if (f > 0.69) return "bust";
-  if (f > 0.585) return "waist";
-  if (f > 0.42) return "hips";
+/** A part of the body the user can drag to reshape. */
+export type BodySection = WidthKey | "height";
+
+export const SECTIONS: readonly { key: BodySection; label: string; hint: string }[] = [
+  { key: "height", label: "Height", hint: "Drag the head up or down" },
+  { key: "shoulders", label: "Shoulders", hint: "Drag sideways" },
+  { key: "bust", label: "Bust", hint: "Drag sideways" },
+  { key: "waist", label: "Waist", hint: "Drag sideways" },
+  { key: "hips", label: "Hips", hint: "Drag sideways" },
+  { key: "legs", label: "Legs", hint: "Drag sideways" },
+];
+
+/** Which section a point at this fraction of the body's height belongs to. */
+/**
+ * Where each section starts, as a fraction of body height from the feet.
+ * Sections run from their own start up to the next one's start (the head runs to 1).
+ */
+const SECTION_STARTS: readonly [BodySection, number][] = [
+  ["height", 0.875],
+  ["shoulders", 0.775],
+  ["bust", 0.69],
+  ["waist", 0.585],
+  ["hips", 0.42],
+  ["legs", 0],
+];
+
+export function sectionAt(fraction: number): BodySection {
+  for (const [key, start] of SECTION_STARTS) if (fraction > start) return key;
   return "legs";
+}
+
+/** The [bottom, top] of a section, as fractions of body height. */
+export function sectionRange(key: BodySection): [number, number] {
+  const index = SECTION_STARTS.findIndex(([k]) => k === key);
+  const top = index === 0 ? 1.01 : SECTION_STARTS[index - 1][1];
+  return [index === SECTION_STARTS.length - 1 ? -0.01 : SECTION_STARTS[index][1], top];
+}
+
+/** Which section a drag at height y on the body should change. */
+export function regionAt(shape: BodyShape, y: number): BodySection {
+  return sectionAt(y / shape.height);
 }
 
 /** Typical half-width for a width key, used to turn a drag distance into a multiplier change. */
