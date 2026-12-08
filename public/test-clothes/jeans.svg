@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -1085 400 1035" width="800" height="2070">
+  <g id="half">
+    <path d="M0 -1080 L146 -1080 Q178 -980 188 -876 Q186 -830 176 -780 L142 -470 L134 -60 L44 -60 L38 -470 L6 -792 L0 -792 Z" fill="#3d5f91" stroke="#2b456b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M150 -1040 Q120 -980 60 -1000" fill="none" stroke="#c9a24a" stroke-width="3" stroke-dasharray="8 5"/>
+    <path d="M170 -800 L140 -470 L132 -80" fill="none" stroke="#c9a24a" stroke-width="2.5" stroke-dasharray="8 5"/>
+    <path d="M42 -80 L134 -80" fill="none" stroke="#2b456b" stroke-width="3"/>
+  </g>
+  <use href="#half" transform="scale(-1 1)"/>
+  <path d="M-146 -1042 L146 -1042" stroke="#2b456b" stroke-width="4"/>
+  <path d="M10 -1042 L10 -900 Q8 -860 -18 -830" fill="none" stroke="#c9a24a" stroke-width="3" stroke-dasharray="8 5"/>
+  <circle cx="0" cy="-1060" r="9" fill="#c9a24a"/>
+</svg>
