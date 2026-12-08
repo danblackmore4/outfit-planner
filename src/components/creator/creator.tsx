@@ -51,7 +51,7 @@ export function Creator() {
       </div>
 
       <aside className="order-3 space-y-6">
-        <WardrobePanel onAdd={(garmentId) => dispatch({ type: "add", garmentId, uid: crypto.randomUUID() })} />
+        <WardrobePanel />
         <LayersPanel layers={state.layers} selectedUid={state.selectedUid} dispatch={dispatch} />
       </aside>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { canTuck, findGarment } from "@/lib/clothing/garments";
+import { canTuck } from "@/lib/clothing/garments";
 import type { ItemTransform, OutfitAction, PlacedItem } from "@/lib/outfit/outfit";
 import { Slider } from "./body-panel";
 
@@ -26,8 +26,7 @@ export function LayersPanel({ layers, selectedUid, dispatch }: LayersPanelProps)
       ) : (
         <ol className="space-y-1">
           {topFirst.map((item) => {
-            const garment = findGarment(item.garmentId);
-            if (!garment) return null;
+            const { garment } = item;
             const index = layers.indexOf(item);
             const isSelected = item.uid === selectedUid;
             return (

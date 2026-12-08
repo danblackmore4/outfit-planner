@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BODY } from "@/lib/body/shape";
+import type { Garment } from "@/lib/clothing/garments";
 import { INITIAL_OUTFIT, type OutfitState, outfitReducer, tuckCutY } from "./outfit";
 
-function addAll(...garmentIds: string[]): OutfitState {
-  return garmentIds.reduce(
-    (state, garmentId) => outfitReducer(state, { type: "add", garmentId, uid: garmentId }),
+// Made-up items for the tests. Only their category and region matter here.
+const ITEMS: Record<string, Garment> = {
+  tshirt: { id: "tshirt", name: "T-shirt", category: "top", src: "", region: { x0: -0.3, x1: 0.3, y0: 0.828, y1: 1.458 } },
+  jeans: { id: "jeans", name: "Jeans", category: "bottom", src: "", region: { x0: -0.2, x1: 0.2, y0: 0.05, y1: 1.085 } },
+  jacket: { id: "jacket", name: "Jacket", category: "outerwear", src: "", region: { x0: -0.32, x1: 0.32, y0: 0.75, y1: 1.48 } },
+  trainers: { id: "trainers", name: "Trainers", category: "shoes", src: "", region: { x0: -0.17, x1: 0.17, y0: 0, y1: 0.115 } },
+};
+
+function addAll(...ids: string[]): OutfitState {
+  return ids.reduce(
+    (state, id) => outfitReducer(state, { type: "add", garment: ITEMS[id], uid: id }),
     INITIAL_OUTFIT,
   );
 }
 
-const order = (state: OutfitState) => state.layers.map((item) => item.garmentId);
+const order = (state: OutfitState) => state.layers.map((item) => item.garment.id);
 
 describe("adding clothes", () => {
   it("stacks items by category whatever order they are added in", () => {

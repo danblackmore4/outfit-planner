@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-170 -115 340 115" width="680" height="230">
-  <g id="shoe" transform="translate(88 0)">
-    <path d="M-56 -16 Q-58 -60 -46 -78 Q-34 -100 -26 -104 L26 -104 Q34 -100 46 -78 Q58 -60 56 -16 Z" fill="#fbfbfa" stroke="#c8c5c2" stroke-width="3" stroke-linejoin="round"/>
-    <rect x="-60" y="-18" width="120" height="18" rx="6" fill="#e2dfdc" stroke="#b9b5b1" stroke-width="2"/>
-    <path d="M-20 -92 L20 -92 M-22 -80 L22 -80 M-24 -68 L24 -68 M-26 -56 L26 -56" stroke="#c8c5c2" stroke-width="4"/>
-    <path d="M-50 -40 Q0 -30 50 -40" fill="none" stroke="#9f1d42" stroke-width="5"/>
-  </g>
-  <use href="#shoe" transform="translate(-176 0)"/>
-</svg>

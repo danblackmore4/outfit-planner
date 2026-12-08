@@ -1,11 +1,11 @@
 import { type BodyShape, DEFAULT_BODY } from "@/lib/body/shape";
 import { fittedSpan } from "@/lib/clothing/fit";
-import { CATEGORY_RANK, canTuck, findGarment } from "@/lib/clothing/garments";
+import { CATEGORY_RANK, type Garment, canTuck } from "@/lib/clothing/garments";
 
 /** One clothing item placed in the outfit. */
 export type PlacedItem = {
   uid: string;
-  garmentId: string;
+  garment: Garment;
   hidden: boolean;
   tucked: boolean;
   offsetX: number;
@@ -29,7 +29,7 @@ export const NO_TRANSFORM: ItemTransform = { offsetX: 0, offsetY: 0, scale: 1, r
 // A "discriminated union": every action has a `type`, and TypeScript narrows
 // to the right fields inside each `case` of the reducer below.
 export type OutfitAction =
-  | { type: "add"; garmentId: string; uid: string }
+  | { type: "add"; garment: Garment; uid: string }
   | { type: "remove"; uid: string }
   | { type: "move"; uid: string; direction: "up" | "down" }
   | { type: "toggleHidden"; uid: string }
@@ -47,8 +47,7 @@ export const INITIAL_OUTFIT: OutfitState = {
 };
 
 function rankOf(item: PlacedItem): number {
-  const garment = findGarment(item.garmentId);
-  return garment ? CATEGORY_RANK[garment.category] : 0;
+  return CATEGORY_RANK[item.garment.category];
 }
 
 /** Puts a new item above every item of the same or a lower category, so most outfits look right first time. */
@@ -80,7 +79,7 @@ export function outfitReducer(state: OutfitState, action: OutfitAction): OutfitS
     case "add": {
       const item: PlacedItem = {
         uid: action.uid,
-        garmentId: action.garmentId,
+        garment: action.garment,
         hidden: false,
         tucked: false,
         ...NO_TRANSFORM,
@@ -119,14 +118,12 @@ export function outfitReducer(state: OutfitState, action: OutfitAction): OutfitS
  */
 export function tuckCutY(layers: PlacedItem[], index: number, body: BodyShape): number | null {
   const item = layers[index];
-  const garment = item && findGarment(item.garmentId);
-  if (!garment || !item.tucked || !canTuck(garment.category)) return null;
+  if (!item || !item.tucked || !canTuck(item.garment.category)) return null;
 
   for (let i = index - 1; i >= 0; i--) {
     const below = layers[i];
-    const belowGarment = findGarment(below.garmentId);
-    if (below.hidden || belowGarment?.category !== "bottom") continue;
-    const span = fittedSpan(belowGarment.region, body);
+    if (below.hidden || below.garment.category !== "bottom") continue;
+    const span = fittedSpan(below.garment.region, body);
     return span.centerY + (span.top - span.centerY) * below.scale + below.offsetY;
   }
   return null;

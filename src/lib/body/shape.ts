@@ -11,7 +11,8 @@ export type BodyShape = {
   bust: number;
   waist: number;
   hips: number;
-  legs: number;
+  thighs: number;
+  calves: number;
   /** The mannequin's finish: "chrome", or a skin colour as a CSS hex string. */
   skinTone: string;
 };
@@ -20,9 +21,9 @@ export type BodyShape = {
 export const CHROME = "chrome";
 
 /** The measurements a width slider controls. */
-export type WidthKey = "shoulders" | "bust" | "waist" | "hips" | "legs";
+export type WidthKey = "shoulders" | "bust" | "waist" | "hips" | "thighs" | "calves";
 
-export const WIDTH_KEYS: readonly WidthKey[] = ["shoulders", "bust", "waist", "hips", "legs"];
+export const WIDTH_KEYS: readonly WidthKey[] = ["shoulders", "bust", "waist", "hips", "thighs", "calves"];
 
 export const WIDTH_LIMITS = { min: 0.75, max: 1.4 } as const;
 export const HEIGHT_LIMITS = { min: 1.45, max: 1.95 } as const;
@@ -47,7 +48,8 @@ export const DEFAULT_BODY: BodyShape = {
   bust: 1,
   waist: 1,
   hips: 1,
-  legs: 1,
+  thighs: 1,
+  calves: 1,
   skinTone: CHROME,
 };
 
@@ -87,13 +89,14 @@ function easedLookup(points: readonly (readonly [number, number])[], x: number):
  * bands blend smoothly into each other. The neck and head never change.
  */
 export function widthMultiplier(shape: BodyShape, fraction: number): number {
-  const ankles = 1 + (shape.legs - 1) * 0.5;
+  const ankles = 1 + (shape.calves - 1) * 0.5;
   return easedLookup(
     [
       [0, ankles],
-      [0.1, shape.legs],
-      [LANDMARKS.knee, shape.legs],
-      [0.4, shape.legs],
+      [0.1, shape.calves],
+      [0.24, shape.calves],
+      [0.32, shape.thighs],
+      [0.4, shape.thighs],
       [LANDMARKS.hip, shape.hips],
       [0.55, shape.hips],
       [LANDMARKS.waist, shape.waist],
@@ -160,7 +163,8 @@ export const SECTIONS: readonly { key: BodySection; label: string; hint: string 
   { key: "bust", label: "Bust", hint: "Drag sideways" },
   { key: "waist", label: "Waist", hint: "Drag sideways" },
   { key: "hips", label: "Hips", hint: "Drag sideways" },
-  { key: "legs", label: "Legs", hint: "Drag sideways" },
+  { key: "thighs", label: "Thighs", hint: "Drag sideways" },
+  { key: "calves", label: "Calves", hint: "Drag sideways" },
 ];
 
 /** Which section a point at this fraction of the body's height belongs to. */
@@ -174,12 +178,13 @@ const SECTION_STARTS: readonly [BodySection, number][] = [
   ["bust", 0.69],
   ["waist", 0.585],
   ["hips", 0.42],
-  ["legs", 0],
+  ["thighs", 0.29],
+  ["calves", 0],
 ];
 
 export function sectionAt(fraction: number): BodySection {
   for (const [key, start] of SECTION_STARTS) if (fraction > start) return key;
-  return "legs";
+  return "calves";
 }
 
 /** The [bottom, top] of a section, as fractions of body height. */
@@ -205,7 +210,9 @@ export function baseHalfWidth(key: WidthKey): number {
       return 0.115;
     case "hips":
       return 0.165;
-    case "legs":
-      return 0.13;
+    case "thighs":
+      return 0.14;
+    case "calves":
+      return 0.12;
   }
 }

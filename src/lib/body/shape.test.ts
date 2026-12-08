@@ -63,13 +63,14 @@ describe("regionAt", () => {
     expect(regionAt(DEFAULT_BODY, LANDMARKS.bust * H)).toBe("bust");
     expect(regionAt(DEFAULT_BODY, LANDMARKS.waist * H)).toBe("waist");
     expect(regionAt(DEFAULT_BODY, LANDMARKS.hip * H)).toBe("hips");
-    expect(regionAt(DEFAULT_BODY, 0.2 * H)).toBe("legs");
+    expect(regionAt(DEFAULT_BODY, 0.2 * H)).toBe("calves");
   });
 });
 
 describe("sectionAt", () => {
   it("splits the body into sections from feet to head", () => {
-    expect(sectionAt(0.2)).toBe("legs");
+    expect(sectionAt(0.2)).toBe("calves");
+    expect(sectionAt(0.35)).toBe("thighs");
     expect(sectionAt(0.5)).toBe("hips");
     expect(sectionAt(0.64)).toBe("waist");
     expect(sectionAt(0.73)).toBe("bust");
@@ -89,9 +90,20 @@ describe("sectionAt", () => {
 
 describe("sectionRange", () => {
   it("matches sectionAt inside each section", () => {
-    for (const key of ["legs", "hips", "waist", "bust", "shoulders", "height"] as const) {
+    for (const key of ["calves", "thighs", "hips", "waist", "bust", "shoulders", "height"] as const) {
       const [bottom, top] = sectionRange(key);
       expect(sectionAt((Math.max(bottom, 0) + Math.min(top, 1)) / 2)).toBe(key);
     }
+  });
+});
+
+describe("thighs and calves", () => {
+  it("reshape their own part of the leg", () => {
+    const thighs = { ...DEFAULT_BODY, thighs: 1.3 };
+    expect(widthMultiplier(thighs, 0.36)).toBeCloseTo(1.3);
+    expect(widthMultiplier(thighs, 0.15)).toBeCloseTo(1);
+    const calves = { ...DEFAULT_BODY, calves: 1.3 };
+    expect(widthMultiplier(calves, 0.15)).toBeCloseTo(1.3);
+    expect(widthMultiplier(calves, 0.36)).toBeCloseTo(1);
   });
 });

@@ -5,7 +5,6 @@ import { Suspense, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { BodySection, BodyShape } from "@/lib/body/shape";
-import { findGarment } from "@/lib/clothing/garments";
 import { type ItemTransform, type PlacedItem, tuckCutY } from "@/lib/outfit/outfit";
 import { BodyModel } from "./body-model";
 import { GarmentLayer } from "./garment-layer";
@@ -95,12 +94,10 @@ export default function Scene({ body, layers, selectedUid, onBodyChange, onHover
           onHoverSection={onHoverSection}
         />
         {layers.map((item, index) => {
-          const garment = findGarment(item.garmentId);
-          if (!garment) return null;
           return (
             <GarmentLayer
               key={item.uid}
-              garment={garment}
+              garment={item.garment}
               item={item}
               body={body}
               order={index}

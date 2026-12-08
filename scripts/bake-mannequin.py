@@ -97,6 +97,35 @@ cap = (y > ARMPIT) & (y < SHOULDER_TOP)
 w[cap] = (smoothstep(threshold - 0.03, threshold + 0.01, ax) * near_arm * (1 - smoothstep(ARMPIT, SHOULDER_TOP, y)))[cap]
 # A few thigh points beside the fingertips can slip through; the hands are all further out.
 w[(y < HAND_BOTTOM + 0.08) & (ax < 0.172)] = 0
+# Below the armpit the arm's surface only joins the body near the top, so below
+# SEPARATE_TOP every point connected to a hand (through triangle edges) is arm and
+# nothing else is. This is exact, unlike the distance guesses above, which miss the
+# inner forearm where it nearly touches the waist and hips.
+SEPARATE_TOP = 1.19
+_, weld = np.unique(np.round(pos / 1e-5).astype(np.int64), axis=0, return_inverse=True)
+weld = weld.ravel()
+nw = int(weld.max()) + 1
+wy = np.zeros(nw); wy[weld] = pos[:, 1]
+wx = np.zeros(nw); wx[weld] = pos[:, 0]
+neighbours = [[] for _ in range(nw)]
+for a, b2, c in weld[tri].reshape(-1, 3):
+    neighbours[a] += (b2, c); neighbours[b2] += (a, c); neighbours[c] += (a, b2)
+connected = np.zeros(nw, bool)
+for side in (1, -1):
+    hand = np.where((wy < 0.78) & (wx * side > 0.19))[0]
+    seed = int(hand[np.argmin(wy[hand])])
+    stack = [seed]; connected[seed] = True
+    while stack:
+        v = stack.pop()
+        for u in neighbours[v]:
+            if not connected[u] and wy[u] < SEPARATE_TOP:
+                connected[u] = True; stack.append(u)
+assert connected.sum() < 2500, 'the arms joined the body: lower SEPARATE_TOP'
+low = y < SEPARATE_TOP - 0.02
+w[low] = connected[weld][low].astype(float)
+# Blend into the distance guess over the last 2 cm, so the weights stay smooth.
+band = (y >= SEPARATE_TOP - 0.02) & (y < SEPARATE_TOP)
+w[band] = np.maximum(w[band], connected[weld][band])
 print('arm vertices', int((w > 0.5).sum()), 'of', len(w))
 
 # Body outline without the arms, smoothed.
